@@ -32,19 +32,20 @@ def whats_new(session):
         'section#what-s-new-in-python li.toctree-l1'
     )
 
-    sections_by_python = [
-        section
-        for section in sections_by_python
-        if section.find('a')['href'].startswith('3.')
-    ]
-
     results = [
         ('Ссылка на статью', 'Заголовок', 'Редактор, автор')
     ]
 
     for section in tqdm(sections_by_python):
         version_a_tag = find_tag(section, 'a')
-        href = version_a_tag['href']
+        href = version_a_tag.get('href')
+        if href is None:
+            logging.warning(
+                'В ссылке на описание версии Python отсутствует href'
+            )
+            continue
+        if not href.startswith('3.'):
+            continue
         version_link = urljoin(whats_new_url, href)
 
         response = get_response(session, version_link)
@@ -96,7 +97,12 @@ def latest_versions(session):
     pattern = r'Python (?P<version>\d\.\d+) \((?P<status>.*)\)'
 
     for a_tag in a_tags:
-        link = a_tag['href']
+        link = a_tag.get('href')
+        if link is None:
+            logging.warning(
+                'В ссылке на документацию Python отсутствует href'
+            )
+            continue
         text_match = re.search(pattern, a_tag.text)
 
         if text_match is not None:
@@ -143,10 +149,13 @@ def download(session):
             {'href': re.compile(r'\.zip$')}
         )
 
-    archive_url = urljoin(
-        downloads_url,
-        archive_tag['href']
-    )
+    archive_href = archive_tag.get('href')
+    if archive_href is None:
+        raise ParserFindTagException(
+            'В ссылке на архив документации отсутствует href'
+        )
+
+    archive_url = urljoin(downloads_url, archive_href)
     filename = archive_url.split('/')[-1]
 
     downloads_dir = BASE_DIR / 'downloads'
@@ -225,7 +234,14 @@ def pep(session):
         if pep_number == '0':
             continue
 
-        pep_url = urljoin(PEP_URL, pep_link['href'])
+        pep_href = pep_link.get('href')
+        if pep_href is None:
+            logging.warning(
+                'В ссылке на страницу PEP отсутствует href'
+            )
+            continue
+
+        pep_url = urljoin(PEP_URL, pep_href)
 
         response = get_response(session, pep_url)
         if response is None:
@@ -243,17 +259,19 @@ def pep(session):
         )
 
         if pep_status not in expected_statuses:
+            expected_statuses_list = list(expected_statuses)
             mismatch_messages.append(
                 f'{pep_url}\n'
                 f'Статус в карточке: {pep_status}\n'
                 f'Ожидаемые статусы: '
-                f'{list(expected_statuses)}'
+                f'{expected_statuses_list}'
             )
 
     if mismatch_messages:
+        mismatch_log = '\n'.join(mismatch_messages)
         logging.info(
-            'Несовпадающие статусы:\n'
-            + '\n'.join(mismatch_messages)
+            'Несовпадающие статусы:\n%s',
+            mismatch_log
         )
 
     results = [('Статус', 'Количество')]

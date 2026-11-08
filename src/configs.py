@@ -1,8 +1,9 @@
 import argparse
-from constants import BASE_DIR
-
 import logging
+import sys
 from logging.handlers import RotatingFileHandler
+
+from constants import BASE_DIR
 
 
 # Описание формата логов:
@@ -53,6 +54,8 @@ def configure_logging():
         # Уровень записи логов.
         level=logging.INFO,
         # Вывод логов в терминал.
-        handlers=(rotating_handler,
-                  logging.StreamHandler())
+        handlers=(
+            rotating_handler,
+            logging.StreamHandler(sys.stdout)
+        )
     )
